@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resample Kicks · Cómo generar el VST3</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#212126;background:#eeedf1;font:16px/1.56 system-ui,sans-serif}main{width:min(880px,94%);margin:30px auto 70px;background:white;box-shadow:0 14px 60px #26233a19;border-radius:16px;overflow:hidden}header{background:#292837;color:#f8f4e9;padding:34px 6% 26px}header small{color:#ffcd7a;letter-spacing:2.4px;font-weight:650}h1{font:normal clamp(36px,6vw,56px)/1.1 Georgia,serif;margin:.22em 0 .16em}header p{color:#d9d6e5;margin:0 0 22px}img{width:100%;display:block}section{margin:0 6%;padding:22px 0 15px;border-bottom:1px solid #dddbe2}h2{font-size:21px;letter-spacing:-.4px;margin:0 0 10px;line-height:1.3}h2 span{display:inline-block;font-size:14px;background:#49475f;color:white;padding:4px 8px;border-radius:7px;vertical-align:2px;margin-right:9px}p{margin:10px 0}a{color:#4f4687;text-underline-offset:3px;font-weight:650}code{font:14px/1.55 ui-monospace,monospace;color:#313046;background:#f1f0f6;padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}button{font:600 14px system-ui;cursor:pointer;background:#ffce7c;color:#3e2c0d;border:1px solid #ce9a45;border-radius:7px;padding:10px 15px;margin:4px 10px 4px 0}button:hover{background:#ffdfa4}details{margin:14px 0}summary{color:#47405c;cursor:pointer;font-weight:600}textarea{font:13px/1.45 ui-monospace,monospace;background:#1e1e26;color:#fef9e6;margin-top:12px;width:100%;height:260px;padding:14px;border-radius:7px;white-space:pre}aside{background:#fef4df;border:1px solid #efd49d;padding:14px 18px;border-radius:10px;margin:18px 0}ol{padding-left:23px}li{margin:6px 0}footer{background:#f6f5f8;padding:16px 6%;font-size:14px}#notice{font-size:14px;font-weight:600;color:#156347}audio{max-width:100%;width:420px}
+</style>
+<main>
+<header>
+<small>RK 01 &nbsp; / &nbsp; VST3 &nbsp; / &nbsp; FL STUDIO</small>
+<h1>Resample Kicks</h1>
+<p>Genera el instrumento para Windows x64 y macOS universal desde tu cuenta de GitHub.</p>
+<img src="docs/Panel.png" alt="Vista previa del panel de Resample Kicks">
+</header>
+<section>
+<h2><span>01</span> Crea un repositorio vacío</h2>
+<p>Esta carpeta contiene el código fuente. GitHub compilará el plugin y te entregará un ZIP por sistema. No necesitas instalar Git ni un compilador si sigues estos pasos desde el navegador.</p>
+<p>Ingresa en <a href="https://github.com/new" target="_blank" rel="noopener">GitHub → New repository</a>. Usa el nombre <code>Resample-Kicks</code>. Puedes elegir <b>Private</b>. Deja sin marcar README, .gitignore y licencia. Pulsa <b>Create repository</b>.</p>
+</section>
+<section>
+<h2><span>02</span> Sube el contenido de esta carpeta</h2>
+<p>En el repositorio vacío, pulsa <b>uploading an existing file</b>. Si ya ves archivos, usa <b>Add file → Upload files</b>.</p>
+<p>Desde la carpeta extraída, arrastra estas cinco carpetas y los tres archivos a la página de GitHub.</p>
+<p><code>Assets</code> &nbsp; <code>Source</code> &nbsp; <code>Tests</code> &nbsp; <code>Tools</code> &nbsp; <code>docs</code></p>
+<p><code>CMakeLists.txt</code> &nbsp; <code>LICENSE</code> &nbsp; <code>README.md</code></p>
+<p>Espera a que termine la carga y pulsa <b>Commit changes</b> en la rama principal. Comprueba que <code>CMakeLists.txt</code> aparezca al abrir el repositorio. Si ves una sola carpeta contenedora o un ZIP, falta subir el contenido directamente en la raíz.</p>
+</section>
+<section>
+<h2><span>03</span> Activa la compilación</h2>
+<p>Si ya aparece <code>.github/workflows/build.yml</code> en el repositorio, pasa al punto 04. El proyecto incluye esa ruta, aunque a veces el navegador oculta la carpeta. Puedes crearla en la web.</p>
+<ol>
+<li>En la raíz de GitHub, selecciona <b>Add file → Create new file</b>.</li>
+<li>Pega este nombre completo en el campo <b>Name your file</b>.<br><code id="path">.github/workflows/build.yml</code></li>
+<li>Copia el contenido con el botón de abajo, pégalo en el editor de GitHub y pulsa <b>Commit changes</b>. Confirma en la rama principal.</li>
+</ol>
+<button onclick="copyBlock('path')">Copiar nombre</button><button onclick="copyBlock('flow')">Copiar contenido YML</button>
+<div id="notice" aria-live="polite"></div>
+<details id="show"><summary>Ver el flujo de compilación o copiarlo manualmente</summary>
+<textarea aria-label="Flujo YML de GitHub" id="flow" spellcheck="false" readonly>name: Compilar Resample Kicks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+permissions:
+  contents: read
+concurrency:
+  group: rk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: VST3 - ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            label: Windows-x64
+          - os: macos-15
+            label: macOS-Universal
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Configurar Windows
+        if: runner.os == 'Windows'
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DBUILD_TESTING=ON
+      - name: Configurar macOS Intel y Apple Silicon
+        if: runner.os == 'macOS'
+        run: cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DBUILD_TESTING=ON
+      - name: Compilar
+        run: cmake --build build --config Release --parallel 2
+      - name: Comprobar ambas arquitecturas y aplicar firma local
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          plugin="build/ResampleKicks_artefacts/Release/VST3/Resample Kicks.vst3"
+          lipo -verify_arch arm64 x86_64 "$plugin/Contents/MacOS/Resample Kicks"
+          codesign --force --sign - --timestamp=none "$plugin"
+          codesign --verify --strict --verbose "$plugin"
+      - name: Probar motor, lector, MIDI, estado, interfaz y carga VST3
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Empaquetar Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $plugin = "build/ResampleKicks_artefacts/Release/VST3/Resample Kicks.vst3"
+          if (!(Test-Path -LiteralPath "$plugin/Contents/x86_64-win/Resample Kicks.vst3")) { throw "Falta el binario VST3" }
+          Compress-Archive -LiteralPath $plugin -DestinationPath "Resample-Kicks-Windows-x64.zip"
+      - name: Empaquetar macOS
+        if: runner.os == 'macOS'
+        run: ditto -c -k --sequesterRsrc --keepParent "build/ResampleKicks_artefacts/Release/VST3/Resample Kicks.vst3" Resample-Kicks-macOS-Universal.zip
+      - name: Entregar el ZIP instalable
+        uses: actions/upload-artifact@v7
+        with:
+          path: Resample-Kicks-${{ matrix.label }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+</textarea>
+</details>
+</section>
+<section>
+<h2><span>04</span> Descarga tu plugin</h2>
+<p>En <b>Actions → Compilar Resample Kicks</b>, abre la ejecución más reciente. Si no empezó automáticamente, usa <b>Run workflow</b>, selecciona la rama principal y confirma.</p>
+<p>Cuando el trabajo de tu plataforma muestre una marca verde, abre el resumen y baja a <b>Artifacts</b>. Elige la descarga de tu sistema.</p>
+<p><b>Windows de 64 bits</b> &nbsp; <code>Resample-Kicks-Windows-x64.zip</code></p>
+<p><b>Mac Intel o Apple Silicon</b> &nbsp; <code>Resample-Kicks-macOS-Universal.zip</code></p>
+<aside>Los archivos se conservan hasta 14 días. El flujo utiliza los recursos de Actions de tu cuenta. Si un trabajo falla, revisa el primer error del paso marcado en rojo. Puedes volver a ejecutarlo desde la misma página.</aside>
+</section>
+<section>
+<h2><span>05</span> Instala el VST3 en FL Studio</h2>
+<p>Cierra FL Studio y descomprime el archivo descargado desde GitHub. Copia la carpeta o paquete completo <code>Resample Kicks.vst3</code>, incluidos sus archivos internos, en la ruta correspondiente.</p>
+<p><b>Windows</b><br><code>C:\Program Files\Common Files\VST3\</code></p>
+<p><b>macOS</b> &nbsp; Usa Finder → Ir → Ir a la carpeta.<br><code>~/Library/Audio/Plug-Ins/VST3/</code></p>
+<p>Abre <b>Options → Manage plugins</b>, activa <b>Verify plugins</b> y pulsa <b>Find installed plugins</b> o <b>Find more plugins</b>. Usa el botón <b>+</b> del <b>Channel Rack</b> para elegir <b>Resample Kicks</b>.</p>
+<p>Es una compilación personal. En Windows no tiene firma Authenticode. En Mac usa una firma local sin notarización. Si tu equipo la bloquea, revisa las instrucciones de compilación local en README.md.</p>
+</section>
+<section>
+<h2><span>06</span> Prueba los dos bombos</h2>
+<p>Con el volumen de escucha bajo, abre <a href="Tests/Prueba-RK.wav">Tests/Prueba-RK.wav</a> desde el botón <b>ABRIR</b> del plugin. El archivo contiene dos grupos de siete golpes sintéticos con ruido. Aquí puedes escuchar el audio de entrada.</p>
+<audio controls preload="none" src="Tests/Prueba-RK.wav"></audio>
+<p>Cambia entre <b>KICK A</b> y <b>KICK B</b>. Elige una toma y compara <b>ORIGINAL</b> con <b>AISLADO</b>. Ajusta la limpieza y mueve las pestañas verdes para recortar. Desplaza los cuadrados inferiores horizontalmente para cambiar la duración de los fundidos y verticalmente para darles curva.</p>
+<p>Pon una nota en el Piano Roll. Usa <b>GUARDAR WAV</b> o arrastra desde <b>ARRASTRAR</b> a la Playlist. Guarda y vuelve a abrir el proyecto para verificar las tomas.</p>
+</section>
+<footer>El motor se probó en Linux con señales sintéticas. Las pruebas nativas se ejecutan al compilar en GitHub. Queda pendiente comprobar el instrumento en FL Studio. El archivo README.md incluye el manual, los límites y la licencia AGPL-3.0.</footer>
+</main>
+<script>
+async function copyBlock(id) {
+ const el=document.getElementById(id), msg=document.getElementById('notice'), content=id==='flow'?el.value:el.textContent;
+ let ok=false;
+ try {await navigator.clipboard.writeText(content);ok=true;} catch (_) {
+   if(id==='flow'){document.getElementById('show').open=true;el.focus();el.select();}
+   else {const sel=window.getSelection(),r=document.createRange();r.selectNodeContents(el);sel.removeAllRanges();sel.addRange(r);}
+   try {ok=document.execCommand('copy');}catch(_){}
+ }
+ msg.textContent=ok?(id==='flow'?'Contenido copiado. Pégalo en el editor de GitHub.':'Nombre copiado. Pégalo en el campo del nombre de archivo.'):'Texto seleccionado. Pulsa Ctrl+C en Windows o Cmd+C en Mac.';
+}
+</script>
+</html>

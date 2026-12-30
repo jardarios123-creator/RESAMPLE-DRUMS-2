@@ -1,0 +1,63 @@
+name: Compilar Resample Kicks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+permissions:
+  contents: read
+concurrency:
+  group: rk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: VST3 - ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            label: Windows-x64
+          - os: macos-15
+            label: macOS-Universal
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Configurar Windows
+        if: runner.os == 'Windows'
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DBUILD_TESTING=ON
+      - name: Configurar macOS Intel y Apple Silicon
+        if: runner.os == 'macOS'
+        run: cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DBUILD_TESTING=ON
+      - name: Compilar
+        run: cmake --build build --config Release --parallel 2
+      - name: Comprobar ambas arquitecturas y aplicar firma local
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          plugin="build/ResampleKicks_artefacts/Release/VST3/Resample Kicks.vst3"
+          lipo -verify_arch arm64 x86_64 "$plugin/Contents/MacOS/Resample Kicks"
+          codesign --force --sign - --timestamp=none "$plugin"
+          codesign --verify --strict --verbose "$plugin"
+      - name: Probar motor, lector, MIDI, estado, interfaz y carga VST3
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Empaquetar Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $plugin = "build/ResampleKicks_artefacts/Release/VST3/Resample Kicks.vst3"
+          if (!(Test-Path -LiteralPath "$plugin/Contents/x86_64-win/Resample Kicks.vst3")) { throw "Falta el binario VST3" }
+          Compress-Archive -LiteralPath $plugin -DestinationPath "Resample-Kicks-Windows-x64.zip"
+      - name: Empaquetar macOS
+        if: runner.os == 'macOS'
+        run: ditto -c -k --sequesterRsrc --keepParent "build/ResampleKicks_artefacts/Release/VST3/Resample Kicks.vst3" Resample-Kicks-macOS-Universal.zip
+      - name: Entregar el ZIP instalable
+        uses: actions/upload-artifact@v7
+        with:
+          path: Resample-Kicks-${{ matrix.label }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
